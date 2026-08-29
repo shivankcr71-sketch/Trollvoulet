@@ -1,0 +1,751 @@
+troll_001.png
+troll_002.png
+troll_003.png
+...
+troll_200.png
+troll_201.png
+troll_202.pngtroll_001.pngtroll_002.pngpackage com.trollvault.app
+
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Bundle
+import android.provider.MediaStore
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+
+data class TrollImage(
+    val id: Int,
+    val name: String,
+    val category: String,
+    val resourceId: Int
+)
+
+private val categories = listOf(
+    "Classic Troll Face",
+    "Blue Troll Emoji",
+    "Funny Troll",
+    "Unique Troll Faces",
+    "Meme Trolls",
+    "Reaction Trolls"
+)
+
+/*
+ * Add your own legally usable/generated PNGs here.
+ *
+ * Example:
+ *
+ * TrollImage(
+ *     1,
+ *     "Classic Troll 01",
+ *     "Classic Troll Face",
+ *     R.drawable.troll_001
+ * )
+ *
+ * Continue this list to 200+ images.
+ */
+private val trollImages = listOf(
+    TrollImage(
+        1,
+        "Classic Troll 01",
+        "Classic Troll Face",
+        R.drawable.troll_001
+    ),
+    TrollImage(
+        2,
+        "Blue Troll 01",
+        "Blue Troll Emoji",
+        R.drawable.troll_002
+    ),
+    TrollImage(
+        3,
+        "Funny Troll 01",
+        "Funny Troll",
+        R.drawable.troll_003
+    ),
+    TrollImage(
+        4,
+        "Unique Troll 01",
+        "Unique Troll Faces",
+        R.drawable.troll_004
+    ),
+    TrollImage(
+        5,
+        "Meme Troll 01",
+        "Meme Trolls",
+        R.drawable.troll_005
+    ),
+    TrollImage(
+        6,
+        "Reaction Troll 01",
+        "Reaction Trolls",
+        R.drawable.troll_006
+    )
+)
+
+class MainActivity : ComponentActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        setContent {
+            TrollVaultTheme {
+                TrollVaultApp()
+            }
+        }
+    }
+}
+
+@Composable
+fun TrollVaultApp() {
+
+    val context = LocalContext.current
+
+    var selectedTab by remember {
+        mutableIntStateOf(0)
+    }
+
+    var searchText by remember {
+        mutableStateOf("")
+    }
+
+    val favorites = remember {
+        mutableStateListOf<Int>()
+    }
+
+    val downloads = remember {
+        mutableStateListOf<Int>()
+    }
+
+    Scaffold(
+        bottomBar = {
+
+            NavigationBar(
+                containerColor = Color(0xFF111318)
+            ) {
+
+                NavigationBarItem(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    icon = {
+                        Icon(
+                            Icons.Default.Home,
+                            contentDescription = "Home"
+                        )
+                    },
+                    label = { Text("Home") }
+                )
+
+                NavigationBarItem(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    icon = {
+                        Icon(
+                            Icons.Default.Category,
+                            contentDescription = "Categories"
+                        )
+                    },
+                    label = { Text("Categories") }
+                )
+
+                NavigationBarItem(
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
+                    icon = {
+                        Icon(
+                            Icons.Default.TrendingUp,
+                            contentDescription = "Trending"
+                        )
+                    },
+                    label = { Text("Trending") }
+                )
+
+                NavigationBarItem(
+                    selected = selectedTab == 3,
+                    onClick = { selectedTab = 3 },
+                    icon = {
+                        Icon(
+                            Icons.Default.Download,
+                            contentDescription = "Downloads"
+                        )
+                    },
+                    label = { Text("Downloads") }
+                )
+
+                NavigationBarItem(
+                    selected = selectedTab == 4,
+                    onClick = { selectedTab = 4 },
+                    icon = {
+                        Icon(
+                            Icons.Default.Favorite,
+                            contentDescription = "Favorites"
+                        )
+                    },
+                    label = { Text("Favorites") }
+                )
+            }
+        }
+    ) { padding ->
+
+        AnimatedContent(
+            targetState = selectedTab,
+            transitionSpec = {
+                fadeIn() togetherWith fadeOut()
+            },
+            modifier = Modifier.padding(padding),
+            label = "navigation"
+        ) { tab ->
+
+            when (tab) {
+
+                0 -> HomeScreen(
+                    searchText = searchText,
+                    onSearchChange = {
+                        searchText = it
+                    },
+                    favorites = favorites,
+                    onFavorite = { id ->
+
+                        if (favorites.contains(id)) {
+                            favorites.remove(id)
+                        } else {
+                            favorites.add(id)
+                        }
+                    },
+                    onDownload = { image ->
+
+                        downloadPng(
+                            context,
+                            image
+                        )
+
+                        if (!downloads.contains(image.id)) {
+                            downloads.add(image.id)
+                        }
+                    },
+                    onShare = { image ->
+                        shareImage(context, image)
+                    }
+                )
+
+                1 -> CategoryScreen(
+                    onCategoryClick = { category ->
+                        searchText = category
+                        selectedTab = 0
+                    }
+                )
+
+                2 -> ImageGridScreen(
+                    title = "🔥 Trending Trolls",
+                    images = trollImages,
+                    favorites = favorites,
+                    onFavorite = { id ->
+
+                        if (favorites.contains(id)) {
+                            favorites.remove(id)
+                        } else {
+                            favorites.add(id)
+                        }
+                    },
+                    onDownload = { image ->
+
+                        downloadPng(context, image)
+
+                        if (!downloads.contains(image.id)) {
+                            downloads.add(image.id)
+                        }
+                    },
+                    onShare = {
+                        shareImage(context, it)
+                    }
+                )
+
+                3 -> ImageGridScreen(
+                    title = "⬇ Downloads",
+                    images = trollImages.filter {
+                        downloads.contains(it.id)
+                    },
+                    favorites = favorites,
+                    onFavorite = { id ->
+
+                        if (favorites.contains(id)) {
+                            favorites.remove(id)
+                        } else {
+                            favorites.add(id)
+                        }
+                    },
+                    onDownload = {
+                        downloadPng(context, it)
+                    },
+                    onShare = {
+                        shareImage(context, it)
+                    }
+                )
+
+                4 -> ImageGridScreen(
+                    title = "❤️ Favorites",
+                    images = trollImages.filter {
+                        favorites.contains(it.id)
+                    },
+                    favorites = favorites,
+                    onFavorite = { id ->
+
+                        if (favorites.contains(id)) {
+                            favorites.remove(id)
+                        } else {
+                            favorites.add(id)
+                        }
+                    },
+                    onDownload = {
+                        downloadPng(context, it)
+                    },
+                    onShare = {
+                        shareImage(context, it)
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun HomeScreen(
+    searchText: String,
+    onSearchChange: (String) -> Unit,
+    favorites: List<Int>,
+    onFavorite: (Int) -> Unit,
+    onDownload: (TrollImage) -> Unit,
+    onShare: (TrollImage) -> Unit
+) {
+
+    val filteredImages = remember(searchText) {
+
+        if (searchText.isBlank()) {
+            trollImages
+        } else {
+
+            trollImages.filter {
+                it.name.contains(
+                    searchText,
+                    ignoreCase = true
+                ) ||
+                        it.category.contains(
+                            searchText,
+                            ignoreCase = true
+                        )
+            }
+        }
+    }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF08090C)),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+
+        item {
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+
+                Column {
+
+                    Text(
+                        text = "TROLL",
+                        color = Color.White,
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Black
+                    )
+
+                    Text(
+                        text = "vOULT",
+                        color = Color(0xFF2196F3),
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                }
+
+                IconButton(
+                    onClick = {}
+                ) {
+                    Icon(
+                        Icons.Default.Share,
+                        contentDescription = "Share",
+                        tint = Color.White
+                    )
+                }
+            }
+        }
+
+        item {
+
+            OutlinedTextField(
+                value = searchText,
+                onValueChange = onSearchChange,
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = {
+                    Text("Search troll faces...")
+                },
+                leadingIcon = {
+                    Icon(
+                        Icons.Default.Search,
+                        contentDescription = null
+                    )
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(18.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Color(0xFF2196F3),
+                    unfocusedBorderColor = Color(0xFF33363D),
+                    focusedContainerColor = Color(0xFF12151B),
+                    unfocusedContainerColor = Color(0xFF12151B)
+                )
+            )
+        }
+
+        item {
+
+            Text(
+                "⭐ Featured Troll Faces",
+                color = Color.White,
+                fontSize = 21.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        item {
+
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+
+                items(
+                    filteredImages.take(6)
+                ) { image ->
+
+                    FeaturedCard(
+                        image = image,
+                        onDownload = {
+                            onDownload(image)
+                        }
+                    )
+                }
+            }
+        }
+
+        item {
+
+            Text(
+                "🔥 Popular Categories",
+                color = Color.White,
+                fontSize = 21.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        item {
+
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+
+                items(categories.size) { index ->
+
+                    CategoryChip(
+                        categories[index]
+                    )
+                }
+            }
+        }
+
+        item {
+
+            Text(
+                "🆕 Latest Troll Faces",
+                color = Color.White,
+                fontSize = 21.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        item {
+
+            Column {
+
+                filteredImages.chunked(2).forEach { row ->
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+
+                        row.forEach { image ->
+
+                            Box(
+                                modifier = Modifier.weight(1f)
+                            ) {
+
+                                TrollCard(
+                                    image = image,
+                                    isFavorite = favorites.contains(
+                                        image.id
+                                    ),
+                                    onFavorite = {
+                                        onFavorite(image.id)
+                                    },
+                                    onDownload = {
+                                        onDownload(image)
+                                    },
+                                    onShare = {
+                                        onShare(image)
+                                    }
+                                )
+                            }
+                        }
+
+                        if (row.size == 1) {
+                            Spacer(
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    Spacer(
+                        modifier = Modifier.height(12.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun FeaturedCard(
+    image: TrollImage,
+    onDownload: () -> Unit
+) {
+
+    Card(
+        modifier = Modifier
+            .width(210.dp)
+            .height(190.dp),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = Color(0xFF15181E)
+        )
+    ) {
+
+        Column(
+            modifier = Modifier.padding(12.dp)
+        ) {
+
+            Image(
+                painter = painterResource(image.resourceId),
+                contentDescription = image.name,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentScale = ContentScale.Fit
+            )
+
+            Button(
+                onClick = onDownload,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+
+                Icon(
+                    Icons.Default.Download,
+                    contentDescription = null
+                )
+
+                Spacer(
+                    Modifier.width(6.dp)
+                )
+
+                Text("Download PNG")
+            }
+        }
+    }
+}
+
+@Composable
+fun TrollCard(
+    image: TrollImage,
+    isFavorite: Boolean,
+    onFavorite: () -> Unit,
+    onDownload: () -> Unit,
+    onShare: () -> Unit
+) {
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = Color(0xFF14171D)
+        )
+    ) {
+
+        Column {
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(155.dp)
+                    .padding(8.dp)
+            ) {
+
+                Image(
+                    painter = painterResource(image.resourceId),
+                    contentDescription = image.name,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit
+                )
+
+                IconButton(
+                    onClick = onFavorite,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = .65f))
+                ) {
+
+                    Icon(
+                        if (isFavorite)
+                            Icons.Default.Favorite
+                        else
+                            Icons.Default.FavoriteBorder,
+                        contentDescription = "Favorite",
+                        tint = if (isFavorite)
+                            Color(0xFF2196F3)
+                        else
+                            Color.White
+                    )
+                }
+            }
+
+            Text(
+                text = image.name,
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(
+                    horizontal = 12.dp
+                )
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+
+                Button(
+                    onClick = onDownload,
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(
+                        horizontal = 5.dp
+                    ),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+
+                    Icon(
+                        Icons.Default.Download,
+                        contentDescription = null
+                    )
+                }
+
+                IconButton(
+                    onClick = onShare
+                ) {
+
+                    Icon(
+                        Icons.Default.Share,
+                        contentDescription = "Share",
+                        tint = Color.White
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CategoryChip(
+    text: String
+) {
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0xFF151D29)
+    ) {
+
+        Text(
+            text = text,
+            color = Color(0xFF64B5F6),
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(
+                horizontal = 15.dp,
+                verandroid.content.Contextandroid.content.ContentValuesandroid.content.Intentandroid.os.Bundleandroid.provider.MediaStoreandroid.widget.Toastandroidx.activity.ComponentActivityandroidx.activity.compose.setContentandroidx.compose.animation.AnimatedContentandroidx.compose.animation.fadeInandroidx.compose.animation.fadeOutandroidx.compose.foundation.Imageandroidx.compose.foundation.backgroundandroidx.compose.foundation.clickableandroidx.compose.foundation.lazy.LazyColumnandroidx.compose.foundation.lazy.LazyRowandroidx.compose.foundation.lazy.grid.GridCellsandroidx.compose.foundation.lazy.grid.LazyVerticalGridandroidx.compose.foundation.lazy.grid.itemsandroidx.compose.foundation.shape.CircleShapeandroidx.compose.foundation.shape.RoundedCornerShapeandroidx.compose.material.icons.Iconsandroidx.compose.ui.Alignmentandroidx.compose.ui.Modifierandroidx.compose.ui.draw.clipandroidx.compose.ui.graphics.Colorandroidx.compose.ui.layout.ContentScaleandroidx.compose.ui.platform.LocalContextandroidx.compose.ui.res.painterResourceandroidx.compose.ui.text.font.FontWeightandroidx.compose.ui.unit.dpandroidx.compose.ui.unit.spkotlinx.coroutines.launchLocalContext.current01234trollImages.filterAlignment.CenterVerticallyFontWeight.BlackFontWeight.BoldColor.WhiteIcons.Default.Favoritehttp://schemas.android.com/apk/res/android<?xml version="1.0" encoding="utf-8"?>
+
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET"/>
+
+    <application
+        android:allowBackup="true"
+        android:label="TROLLvOULT"
+        android:theme="@style/Theme.Material3.DayNight.NoActionBar"
+        android:supportsRtl="true">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+
+        </activity>
+
+    </application>
+
+                </manifest>
